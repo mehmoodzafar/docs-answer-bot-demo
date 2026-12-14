@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Chatbot That Answers From Your Documents (working demo)</title>
+<meta name="description" content="Working demo: a chatbot answers customer questions only from the business's own documents, shows the exact source, and says so when the answer is not there. Sample business, test data.">
+<link rel="stylesheet" href="style.css">
+<style>
+.grid.docs{display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,1.4fr) minmax(260px,1fr);gap:14px}
+@media (max-width:980px){.grid.docs{grid-template-columns:1fr}}
+.doclist{list-style:none;margin:0;padding:0;font-size:14px}
+.doclist li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:7px 2px}
+.doclist li button{font-size:12px;padding:2px 8px}
+.note{font-size:12.5px;color:var(--mute)}
+textarea{width:100%;min-height:90px;font:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:8px}
+input.t{width:100%;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px}
+.chatbox{background:var(--chat);border-radius:12px;padding:12px;min-height:360px;max-height:560px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:88%;padding:8px 11px;border-radius:10px;font-size:14px;white-space:pre-wrap;box-shadow:0 1px 0 rgba(0,0,0,.06)}
+.msg.me{align-self:flex-end;background:var(--me)}
+.msg.bot{align-self:flex-start;background:#fff}
+.msg.bot.refused{border-left:4px solid var(--warn)}
+.msg .cite{font-size:11px;color:var(--accent);font-weight:600;cursor:pointer;margin-left:3px}
+.ask{display:flex;gap:6px;margin-top:8px}
+.ask input{flex:1;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.src{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px;background:#fff}
+.src .h{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:4px}
+.src mark{background:#fff1b8;padding:0 1px}
+.src.top{border-color:var(--accent)}
+.mode{font-size:13px;margin:8px 0 4px}
+.mode label{margin-right:10px;cursor:pointer}
+.status{font-size:12px;color:var(--mute);min-height:16px}
+details.ai{margin-top:8px;font-size:13px}
+details.ai summary{cursor:pointer;color:var(--mute)}
+#keyform{display:flex;gap:6px}
+#keyform input{flex:1;min-width:0;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.try{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.try .btn{font-size:12.5px;padding:5px 9px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div>
+    <h1>AI chatbot that answers only from your documents</h1>
+    <p>Working demo. Sample business (Harbor Home Services, made up), test data. Built solo by Mehmood Zafar.</p>
+  </div>
+  <span class="badge">Sample business, test data</span>
+  <div class="links"><a class="btn" href="https://github.com/mehmoodzafar/docs-answer-bot-demo" target="_blank" rel="noopener">Code on GitHub</a></div>
+</div></header>
+
+<main>
+<ul class="steps">
+  <li><b>1</b> Load the business documents</li>
+  <li><b>2</b> Split them into small passages</li>
+  <li><b>3</b> Find the passages that match the question (by words and by meaning)</li>
+  <li><b>4</b> Answer only from those passages, with the source shown</li>
+  <li><b>5</b> Not in the documents? It says so instead of guessing</li>
+</ul>
+
+<div class="grid docs">
+  <section class="card">
+    <h2>1. Documents</h2>
+    <ul class="doclist" id="doclist"></ul>
+    <p class="note" id="chunkinfo"></p>
+    <h3 style="font-size:14px;margin:14px 0 6px">Add your own</h3>
+    <input class="t" id="newtitle" placeholder="Title, e.g. Return policy">
+    <textarea id="newtext" placeholder="Paste any text: a policy, an FAQ, a price list..."></textarea>
+    <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+      <button class="btn primary" id="adddoc">Add document</button>
+      <label class="btn">Upload .txt / .md<input type="file" id="file" accept=".txt,.md,text/plain" hidden multiple></label>
+      <button class="btn" id="reset">Reset to sample</button>
+    </div>
+    <p class="note">Your text stays in this browser tab. Nothing is uploaded or saved.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Ask a question</h2>
+    <div class="try" id="try"></div>
+    <div class="chatbox" id="chat"></div>
+    <form class="ask" id="askform"><input id="q" placeholder="Ask like a customer would..." autocomplete="off"><button class="btn primary">Ask</button></form>
+    <div class="mode" id="modes">
+      Search:
+      <label><input type="radio" name="m" value="kw" checked> Keywords (instant)</label>
+      <label><input type="radio" name="m" value="sem"> Keywords + meaning (loads a small model)</label>
+    </div>
+    <div class="status" id="status"></div>
+    <details class="ai"><summary>Optional: write answers with AI (your own Gemini key)</summary>
+      <p class="note">The key stays in this tab and is sent only to Google. The AI only sees the matching passages and must reply NOT_FOUND if they don't hold the answer. Without a key the answer is the exact sentences from the documents.</p>
+      <form id="keyform"><input id="key" type="password" placeholder="Gemini API key" autocomplete="off"><button class="btn">Use</button></form>
+    </details>
+  </section>
+
+  <section class="card">
+    <h2>3. Where the answer came from</h2>
+    <div id="sources"><p class="note">Ask something. The matching passages show here, best first, with the matching words marked.</p></div>
+  </section>
+</div>
+
+<section class="card" style="margin-top:14px">
+  <h2>How it works</h2>
+  <p class="note" style="font-size:14px">Documents are split into short passages. A question is matched two ways: by keywords (BM25, the same scoring many search engines use) and, if you switch it on, by meaning, using a small embedding model (all-MiniLM-L6-v2) that runs inside your browser. The answer is built only from the best passages. If the best match is too weak, the bot refuses and hands off to a person, so it never makes up a price or a policy. In a client build the same steps run on a server, the documents can be PDFs, Word files or a website, and the passages live in a vector database such as pgvector or Pinecone.</p>
+</section>
+</main>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
